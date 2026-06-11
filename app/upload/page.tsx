@@ -1,321 +1,176 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { useState, DragEvent } from "react";
 import { useRouter } from "next/navigation";
-import { useDocuSmart } from "../context/DocuSmartContext";
-import { Upload, ArrowLeft, Trash2, ArrowUp, ArrowDown, Settings2, Sparkles, Files } from "lucide-react";
+import Link from "next/link";
 
 export default function UploadPage() {
   const router = useRouter();
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [dragActive, setDragActive] = useState(false);
-  
-  const {
-    files,
-    setFiles,
-    tool,
-    summarySettings,
-    setSummarySettings,
-    triggerProcessing,
-    resetState
-  } = useDocuSmart();
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isDragOver, setIsDragOver] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
 
-  // Redirect to home if no tool is selected (e.g. refreshed manually on this route)
-  useEffect(() => {
-    if (!tool) {
-      router.push("/");
+  const handleFileChange = (file: File) => {
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
+      setErrorMsg("Error: Please select a valid PDF file.");
+      setSelectedFile(null);
+      return;
     }
-  }, [tool, router]);
-
-  if (!tool) return null;
-
-  // Determine tool configuration
-  const isMultiFile = tool === "merge" || tool === "img-to-pdf";
-  const acceptedTypes = tool === "img-to-pdf" ? "image/png, image/jpeg, image/jpg" : ".pdf";
-  const acceptedText = tool === "img-to-pdf" ? "PNG or JPG images" : "PDF documents";
-
-  const getToolTitle = () => {
-    switch (tool) {
-      case "summarize": return "AI Summarizer";
-      case "merge": return "PDF Merger";
-      case "pdf-to-txt": return "PDF to Text";
-      case "img-to-pdf": return "Image to PDF";
-      default: return "Upload File";
-    }
+    setErrorMsg("");
+    setSelectedFile(file);
   };
 
-  const getToolDesc = () => {
-    switch (tool) {
-      case "summarize": return "Upload a document to extract structured summaries and key facts.";
-      case "merge": return "Upload multiple PDF documents. Reorder them below to define merge sequence.";
-      case "pdf-to-txt": return "Upload a PDF to convert all pages into editable raw plain text.";
-      case "img-to-pdf": return "Upload JPG/PNG scans to compile them into a unified PDF catalogue.";
-      default: return "";
-    }
-  };
-
-  // Helper to format file sizes
-  const formatBytes = (bytes: number): string => {
-    if (bytes === 0) return "0 Bytes";
-    const k = 1024;
-    const sizes = ["Bytes", "KB", "MB"];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
-  };
-
-  // Handle Drag & Drop
-  const handleDrag = (e: React.DragEvent) => {
+  const onDragOver = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
-    e.stopPropagation();
-    if (e.type === "dragenter" || e.type === "dragover") {
-      setDragActive(true);
-    } else if (e.type === "dragleave") {
-      setDragActive(false);
-    }
+    setIsDragOver(true);
   };
 
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragActive(false);
+  const onDragLeave = () => {
+    setIsDragOver(false);
+  };
 
+  const onDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragOver(false);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      addFiles(Array.from(e.dataTransfer.files));
+      handleFileChange(e.dataTransfer.files[0]);
     }
   };
 
-  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      addFiles(Array.from(e.target.files));
-    }
-  };
-
-  // Add files with filter validation
-  const addFiles = (newFiles: File[]) => {
-    let filtered = newFiles;
-    
-    // Filter by type
-    if (tool === "img-to-pdf") {
-      filtered = newFiles.filter(f => f.type.startsWith("image/"));
-    } else {
-      filtered = newFiles.filter(f => f.name.toLowerCase().endsWith(".pdf"));
+  const handleUploadSubmit = () => {
+    if (!selectedFile) {
+      setErrorMsg("Please select or drop a PDF file first.");
+      return;
     }
 
-    if (filtered.length === 0) return;
-
-    if (isMultiFile) {
-      // Append for multi-file tools, caps to 10 files
-      setFiles(prev => [...prev, ...filtered].slice(0, 10));
-    } else {
-      // Replace for single-file tools
-      setFiles([filtered[0]]);
-    }
-  };
-
-  // Remove single file
-  const removeFile = (index: number) => {
-    setFiles(prev => prev.filter((_, i) => i !== index));
-  };
-
-  // File reordering (Merge & Images to PDF)
-  const moveFile = (index: number, direction: "up" | "down") => {
-    if (direction === "up" && index === 0) return;
-    if (direction === "down" && index === files.length - 1) return;
-
-    const targetIndex = direction === "up" ? index - 1 : index + 1;
-    setFiles(prev => {
-      const reordered = [...prev];
-      const temp = reordered[index];
-      reordered[index] = reordered[targetIndex];
-      reordered[targetIndex] = temp;
-      return reordered;
-    });
+    // Read file as Base64 to transfer to the processing page via sessionStorage
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      if (e.target?.result) {
+        try {
+          sessionStorage.setItem("docusmart_pdf_base64", e.target.result as string);
+          sessionStorage.setItem("docusmart_pdf_name", selectedFile.name);
+          sessionStorage.setItem("docusmart_pdf_size", (selectedFile.size / 1024).toFixed(1) + " KB");
+          router.push("/processing");
+        } catch (storageError) {
+          console.error("Storage error:", storageError);
+          setErrorMsg("Failed to prepare file. The PDF may be too large to process in session storage.");
+        }
+      }
+    };
+    reader.onerror = () => {
+      setErrorMsg("Failed to read the file. Please try another PDF.");
+    };
+    reader.readAsDataURL(selectedFile);
   };
 
   return (
-    <main className="min-h-screen bg-[#05080c] py-8 px-4 sm:px-6 lg:px-8 max-w-lg mx-auto flex flex-col justify-between">
-      
-      <div>
-        {/* Navigation header */}
-        <div className="flex items-center gap-4 mb-8">
-          <button 
-            onClick={() => { resetState(); router.push("/"); }}
-            className="p-2.5 bg-slate-900/80 hover:bg-slate-900 border border-white/5 rounded-xl text-slate-400 hover:text-white cursor-pointer transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </button>
-          <div>
-            <h1 className="text-xl font-extrabold text-white">{getToolTitle()}</h1>
-            <p className="text-[10px] text-slate-500">Step 1 of 3: Upload files</p>
-          </div>
+    <main className="min-h-screen bg-slate-50 text-slate-800 p-6 font-sans">
+      <div className="max-w-md mx-auto bg-white rounded-xl border border-slate-200 shadow-sm p-6 mt-8">
+        
+        {/* Navigation Breadcrumb */}
+        <div className="text-xs text-slate-500 mb-4 flex gap-2 items-center">
+          <Link href="/" className="hover:text-blue-600 transition">Home</Link>
+          <span>/</span>
+          <span className="text-slate-700 font-medium">Upload PDF</span>
         </div>
 
-        {/* Info panel */}
-        <p className="text-xs text-slate-400 mb-6 leading-relaxed bg-slate-900/30 border border-white/5 p-3 rounded-xl">
-          {getToolDesc()}
+        <h1 className="text-2xl font-bold mb-2 text-slate-900 border-b border-slate-100 pb-3">
+          Upload Document
+        </h1>
+        
+        <p className="text-sm text-slate-600 mb-6">
+          Upload a PDF report, assignment, or thesis draft. We will extract its text and generate a structured summary.
         </p>
 
         {/* Drag and Drop Zone */}
         <div
-          onDragEnter={handleDrag}
-          onDragOver={handleDrag}
-          onDragLeave={handleDrag}
-          onDrop={handleDrop}
-          onClick={() => fileInputRef.current?.click()}
-          className={`liquid-glass rounded-2xl p-8 text-center border border-dashed cursor-pointer transition-all flex flex-col items-center justify-center min-h-[180px] group ${
-            dragActive 
-              ? "border-emerald-400 bg-emerald-500/5 shadow-[0_0_20px_rgba(16,185,129,0.15)]" 
-              : "border-slate-800 hover:border-slate-600 hover:bg-slate-900/20"
+          onDragOver={onDragOver}
+          onDragLeave={onDragLeave}
+          onDrop={onDrop}
+          className={`border-2 border-dashed rounded-xl p-8 text-center transition-all ${
+            isDragOver 
+              ? "border-blue-500 bg-blue-50" 
+              : selectedFile 
+                ? "border-emerald-300 bg-emerald-50/30" 
+                : "border-slate-300 hover:border-slate-400 bg-slate-50/50"
           }`}
         >
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple={isMultiFile}
-            accept={acceptedTypes}
-            onChange={handleFileInputChange}
-            className="hidden"
-          />
-          
-          <div className="p-4 bg-slate-900/90 rounded-2xl border border-white/5 group-hover:scale-105 transition-transform mb-4 shadow">
-            <Upload className="w-6 h-6 text-emerald-400" />
+          {/* Custom SVG Icon replacing Emoji */}
+          <div className="flex justify-center mb-3">
+            {selectedFile ? (
+              <div className="w-12 h-12 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
+                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+              </div>
+            ) : (
+              <div className="w-12 h-12 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-500">
+                <svg className="w-6 h-6 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                </svg>
+              </div>
+            )}
           </div>
 
-          <h3 className="text-sm font-bold text-white mb-1">
-            Drag & Drop your files here
-          </h3>
-          <p className="text-[10px] text-slate-500 mb-2">or tap to browse your system</p>
-          <span className="text-[9px] font-bold text-emerald-500 bg-emerald-500/5 px-2 py-0.5 rounded border border-emerald-500/10">
-            Accepting {acceptedText}
-          </span>
+          <p className="text-slate-700 font-medium mb-2 text-sm">
+            {selectedFile ? selectedFile.name : "Drag & Drop your PDF file here"}
+          </p>
+
+          <p className="text-xs text-slate-400 mb-4">
+            {selectedFile 
+              ? `${(selectedFile.size / 1024).toFixed(1)} KB` 
+              : "Supports PDF format up to 5MB"
+            }
+          </p>
+
+          <label className="inline-block bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-xs py-2 px-4 rounded-lg cursor-pointer border border-slate-300 transition">
+            Choose File
+            <input
+              type="file"
+              accept=".pdf"
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files && e.target.files[0]) {
+                  handleFileChange(e.target.files[0]);
+                }
+              }}
+            />
+          </label>
         </div>
 
-        {/* Selected Files Section */}
-        {files.length > 0 && (
-          <div className="mt-8">
-            <div className="flex justify-between items-center mb-3">
-              <h3 className="text-xs font-bold tracking-widest text-slate-500 uppercase flex items-center gap-1.5">
-                <Files className="w-3.5 h-3.5" />
-                Files ({files.length})
-              </h3>
-              {isMultiFile && (
-                <span className="text-[9px] text-slate-500">Order from top to bottom</span>
-              )}
-            </div>
-
-            <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
-              {files.map((file, idx) => (
-                <div
-                  key={`${file.name}-${idx}`}
-                  className="bg-slate-900/50 border border-white/5 rounded-xl p-3 flex justify-between items-center gap-3 animate-fade-in"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold text-white truncate">{file.name}</p>
-                    <p className="text-[10px] text-slate-500 mt-0.5">{formatBytes(file.size)}</p>
-                  </div>
-
-                  <div className="flex items-center gap-1 shrink-0">
-                    {/* Reorder Buttons for Multi-file */}
-                    {isMultiFile && (
-                      <>
-                        <button
-                          onClick={() => moveFile(idx, "up")}
-                          disabled={idx === 0}
-                          className="p-1 text-slate-500 hover:text-white disabled:opacity-30 disabled:hover:text-slate-500 cursor-pointer disabled:cursor-not-allowed transition-colors"
-                          title="Move Up"
-                        >
-                          <ArrowUp className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => moveFile(idx, "down")}
-                          disabled={idx === files.length - 1}
-                          className="p-1 text-slate-500 hover:text-white disabled:opacity-30 disabled:hover:text-slate-500 cursor-pointer disabled:cursor-not-allowed transition-colors"
-                          title="Move Down"
-                        >
-                          <ArrowDown className="w-4 h-4" />
-                        </button>
-                      </>
-                    )}
-                    <button
-                      onClick={() => removeFile(idx)}
-                      className="p-1 text-slate-500 hover:text-red-400 cursor-pointer transition-colors ml-1"
-                      title="Remove"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
+        {/* Error message with clean SVG */}
+        {errorMsg && (
+          <div className="mt-4 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-xs font-medium flex items-start gap-2">
+            <svg className="w-4 h-4 text-red-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <span>{errorMsg}</span>
           </div>
         )}
 
-        {/* AI Summarizer Settings Panel */}
-        {tool === "summarize" && files.length > 0 && (
-          <div className="mt-8 bg-slate-900/30 border border-white/5 rounded-2xl p-4">
-            <div className="flex items-center gap-2 mb-4">
-              <Settings2 className="w-4 h-4 text-emerald-400" />
-              <h3 className="text-xs font-bold tracking-widest text-white uppercase">AI Output Preferences</h3>
-            </div>
+        {/* Action Button */}
+        <div className="mt-6 flex justify-between gap-4">
+          <Link
+            href="/"
+            className="flex-1 text-center bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-lg border border-slate-300 text-sm font-medium transition"
+          >
+            Cancel
+          </Link>
+          <button
+            onClick={handleUploadSubmit}
+            disabled={!selectedFile}
+            className={`flex-1 text-center py-2.5 rounded-lg text-sm font-medium transition shadow-sm ${
+              selectedFile
+                ? "bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
+                : "bg-slate-300 text-slate-500 cursor-not-allowed"
+            }`}
+          >
+            Analyze Document
+          </button>
+        </div>
 
-            <div className="space-y-4">
-              {/* Length Preferences */}
-              <div>
-                <label className="text-[10px] font-bold text-slate-500 tracking-wider uppercase block mb-2">Summary Length</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(["short", "medium", "long"] as const).map((len) => (
-                    <button
-                      key={len}
-                      onClick={() => setSummarySettings(prev => ({ ...prev, length: len }))}
-                      className={`text-xs py-2 rounded-xl border text-center font-medium capitalize cursor-pointer transition-all ${
-                        summarySettings.length === len
-                          ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                          : "bg-slate-900/60 text-slate-400 border-white/5 hover:border-slate-700"
-                      }`}
-                    >
-                      {len}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Formatting Styles */}
-              <div>
-                <label className="text-[10px] font-bold text-slate-500 tracking-wider uppercase block mb-2">Summary Format</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(["bullet", "key-takeaways", "paragraph"] as const).map((fmt) => (
-                    <button
-                      key={fmt}
-                      onClick={() => setSummarySettings(prev => ({ ...prev, style: fmt }))}
-                      className={`text-[10px] py-2 px-1 rounded-xl border text-center font-medium capitalize cursor-pointer transition-all ${
-                        summarySettings.style === fmt
-                          ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                          : "bg-slate-900/60 text-slate-400 border-white/5 hover:border-slate-700"
-                      }`}
-                    >
-                      {fmt === "key-takeaways" ? "takeaways" : fmt}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
-
-      {/* Action Footer */}
-      <div className="mt-8 pt-4 border-t border-white/5 flex flex-col gap-3">
-        <button
-          onClick={triggerProcessing}
-          disabled={files.length === 0}
-          className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 disabled:bg-slate-800 disabled:text-slate-600 border border-emerald-400/25 rounded-2xl font-extrabold text-xs text-[#05080c] tracking-widest uppercase cursor-pointer disabled:cursor-not-allowed hover:shadow-[0_0_30px_rgba(16,185,129,0.25)] transition-all flex items-center justify-center gap-2 group"
-        >
-          {tool === "summarize" && <Sparkles className="w-4 h-4" />}
-          {tool === "summarize" ? "Synthesize Summary" : tool === "merge" ? `Merge ${files.length} PDFs` : "Convert File"}
-        </button>
-      </div>
-
     </main>
   );
 }
