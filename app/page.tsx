@@ -116,17 +116,6 @@ export default function Home() {
 
       </div>
 
-      {/* Course Group Info Footer */}
-      <div className="max-w-md mx-auto w-full text-center mt-8 pt-4 border-t border-slate-200/60 pb-4">
-        <div className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
-          DocuSmart Project Group 2
-        </div>
-        <div className="text-[11px] text-slate-500 mt-2 space-y-1 font-medium leading-relaxed">
-          <div>Muhammad Haiqal Dwikusuma (22/496221/PA/21330)</div>
-          <div>Taichi Mori (21/483407/PA/21066)</div>
-          <div>Abner Farrel J.H. Simanjuntak (21/477685/PA/20686)</div>
-        </div>
-      </div>
 
     </main>
   );
