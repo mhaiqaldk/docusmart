@@ -63,7 +63,7 @@ export default function Home() {
               </div>
               <div>
                 <div className="text-sm font-bold text-blue-950">Merge PDF Files</div>
-                <div className="text-[10px] text-blue-600 font-bold uppercase tracking-wide">Active (Week 7 Focus)</div>
+                <div className="text-[10px] text-blue-600 font-bold uppercase tracking-wide">Active</div>
               </div>
             </div>
             <span className="text-xs bg-blue-600 text-white px-2.5 py-1 rounded-lg font-bold uppercase tracking-wider scale-90 transition">
@@ -84,7 +84,7 @@ export default function Home() {
               </div>
               <div>
                 <div className="text-sm font-bold text-blue-950">File Converter</div>
-                <div className="text-[10px] text-blue-600 font-bold uppercase tracking-wide">Active (Week 7 Focus)</div>
+                <div className="text-[10px] text-blue-600 font-bold uppercase tracking-wide">Active</div>
               </div>
             </div>
             <span className="text-xs bg-blue-600 text-white px-2.5 py-1 rounded-lg font-bold uppercase tracking-wider scale-90 transition">
@@ -105,7 +105,7 @@ export default function Home() {
               </div>
               <div>
                 <div className="text-sm font-bold text-blue-950">AI PDF Summarizer</div>
-                <div className="text-[10px] text-blue-600 font-bold uppercase tracking-wide">Active (Week 4 Focus)</div>
+                <div className="text-[10px] text-blue-600 font-bold uppercase tracking-wide">Active</div>
               </div>
             </div>
             <span className="text-xs bg-blue-600 text-white px-2.5 py-1 rounded-lg font-bold uppercase tracking-wider scale-90 transition">
