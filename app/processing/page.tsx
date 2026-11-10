@@ -19,7 +19,8 @@ export default function ProcessingPage() {
     const fileName = sessionStorage.getItem("docusmart_pdf_name");
 
     if (!base64Data || !fileName) {
-      setErrorMsg("No file data found. Please return to the upload screen.");
+      // Defer the state update out of the effect body (react-hooks/set-state-in-effect)
+      queueMicrotask(() => setErrorMsg("No file data found. Please return to the upload screen."));
       return;
     }
 
@@ -115,10 +116,10 @@ export default function ProcessingPage() {
           router.push("/result");
         }, 800);
 
-      } catch (err: any) {
+      } catch (err: unknown) {
         clearInterval(progressInterval);
         console.error(err);
-        setErrorMsg(err.message || "An error occurred while uploading and parsing your PDF file.");
+        setErrorMsg(err instanceof Error && err.message ? err.message : "An error occurred while uploading and parsing your PDF file.");
       }
     };
 

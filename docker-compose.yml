@@ -1,0 +1,27 @@
+# DocuSmart — run with:  docker compose up --build
+# API keys are read from a `.env` file next to this file (see .env.example).
+services:
+  docusmart:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: docusmart:latest
+    container_name: docusmart-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    # Runtime configuration (secrets are NOT baked into the image)
+    environment:
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:?Set OPENROUTER_API_KEY in .env}
+      TAVILY_API_KEY: ${TAVILY_API_KEY:?Set TAVILY_API_KEY in .env}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-google/gemma-4-31b-it:free}
+      DEFAULT_NEWS_AREA: ${DEFAULT_NEWS_AREA:-tech}
+      MAX_PDF_SIZE_MB: ${MAX_PDF_SIZE_MB:-10}
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+    # Simple liveness check: the news-areas endpoint needs no external API call
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/news?areas=list"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s

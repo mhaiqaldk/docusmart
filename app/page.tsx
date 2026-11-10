@@ -17,7 +17,7 @@ export default function Home() {
             DocuSmart
           </h1>
           <p className="text-xs text-slate-500 mt-1.5 font-medium">
-            Mobile Web Application for PDF Tools & AI Summarization
+            Mobile Web Application for PDF Tools, CV Analysis &amp; AI News Search
           </p>
         </div>
 
@@ -30,7 +30,17 @@ export default function Home() {
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
             </svg>
-            Analyze New PDF
+            Analyze CV / Resume
+          </Link>
+          
+          <Link
+            href="/news"
+            className="bg-emerald-600 hover:bg-emerald-700 text-white py-3 px-5 rounded-xl font-semibold shadow-sm text-center text-sm transition flex items-center justify-center gap-2"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 12h6m-6 4h.01M17 16h.01" />
+            </svg>
+            Search News
           </Link>
           
           <Link
@@ -49,6 +59,48 @@ export default function Home() {
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
             Application Suite Tools
           </h3>
+
+          {/* CV Analyzer Card */}
+          <Link 
+            href="/upload"
+            className="bg-blue-50/50 border border-blue-200 hover:border-blue-300 p-4 rounded-xl flex items-center justify-between group transition block"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-lg bg-blue-100 border border-blue-200 flex items-center justify-center text-blue-600">
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                </svg>
+              </div>
+              <div>
+                <div className="text-sm font-bold text-blue-950">CV / Resume Analyzer</div>
+                <div className="text-[10px] text-blue-600 font-bold uppercase tracking-wide">OpenRouter AI · Active</div>
+              </div>
+            </div>
+            <span className="text-xs bg-blue-600 text-white px-2.5 py-1 rounded-lg font-bold uppercase tracking-wider scale-90 transition">
+              Launch
+            </span>
+          </Link>
+
+          {/* News Search Card */}
+          <Link 
+            href="/news"
+            className="bg-emerald-50/50 border border-emerald-200 hover:border-emerald-300 p-4 rounded-xl flex items-center justify-between group transition block"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-lg bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-600">
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 12h6m-6 4h.01M17 16h.01" />
+                </svg>
+              </div>
+              <div>
+                <div className="text-sm font-bold text-emerald-950">News Search</div>
+                <div className="text-[10px] text-emerald-600 font-bold uppercase tracking-wide">Tavily API · Active</div>
+              </div>
+            </div>
+            <span className="text-xs bg-emerald-600 text-white px-2.5 py-1 rounded-lg font-bold uppercase tracking-wider scale-90 transition">
+              Launch
+            </span>
+          </Link>
 
           {/* Merge PDF Card */}
           <Link 
@@ -91,31 +143,9 @@ export default function Home() {
               Launch
             </span>
           </Link>
-
-          {/* AI Summarization Card */}
-          <Link 
-            href="/upload"
-            className="bg-blue-50/50 border border-blue-200 hover:border-blue-300 p-4 rounded-xl flex items-center justify-between group transition block"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-blue-100 border border-blue-200 flex items-center justify-center text-blue-600">
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-              </div>
-              <div>
-                <div className="text-sm font-bold text-blue-950">AI PDF Summarizer</div>
-                <div className="text-[10px] text-blue-600 font-bold uppercase tracking-wide">Active</div>
-              </div>
-            </div>
-            <span className="text-xs bg-blue-600 text-white px-2.5 py-1 rounded-lg font-bold uppercase tracking-wider scale-90 transition">
-              Launch
-            </span>
-          </Link>
         </div>
 
       </div>
-
 
     </main>
   );

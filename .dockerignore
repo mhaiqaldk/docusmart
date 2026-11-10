@@ -1,0 +1,12 @@
+# Keep the Docker build context small and never copy secrets into the image
+node_modules
+.next
+.git
+.gitignore
+.env*
+!.env.example
+npm-debug.log*
+Dockerfile
+docker-compose.yml
+README.md
+.claude

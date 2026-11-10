@@ -22,16 +22,20 @@ export default function HistoryPage() {
   const [historyList, setHistoryList] = useState<HistoryEntry[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
 
+  // Load saved history from localStorage after mount (browser-only API).
+  // Deferred to a microtask so state isn't set synchronously in the effect body.
   useEffect(() => {
-    try {
-      const dataStr = localStorage.getItem("docusmart_history");
-      if (dataStr) {
-        setHistoryList(JSON.parse(dataStr));
+    queueMicrotask(() => {
+      try {
+        const dataStr = localStorage.getItem("docusmart_history");
+        if (dataStr) {
+          setHistoryList(JSON.parse(dataStr));
+        }
+      } catch (e) {
+        console.error("Failed to read history from localStorage", e);
       }
-    } catch (e) {
-      console.error("Failed to read history from localStorage", e);
-    }
-    setIsLoaded(true);
+      setIsLoaded(true);
+    });
   }, []);
 
   const handleViewDetails = (entry: HistoryEntry) => {

@@ -88,14 +88,14 @@ export default function MergePage() {
       }
 
       const mergedPdfBytes = await mergedPdf.save();
-      const blob = new Blob([mergedPdfBytes as any], { type: "application/pdf" });
+      const blob = new Blob([mergedPdfBytes as BlobPart], { type: "application/pdf" });
       const downloadUrl = URL.createObjectURL(blob);
       
       setMergedUrl(downloadUrl);
       setMergedName(`docusmart_merged_${Date.now().toString().slice(-4)}.pdf`);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      setErrorMsg(err.message || "An error occurred while merging your PDF files.");
+      setErrorMsg(err instanceof Error && err.message ? err.message : "An error occurred while merging your PDF files.");
     } finally {
       setIsMerging(false);
     }

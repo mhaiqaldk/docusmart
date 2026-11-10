@@ -1,65 +1,37 @@
+/**
+ * POST /api/convert — PDF → plain text
+ *
+ * Request:  multipart/form-data with a PDF in the field `file`
+ * Response: { success, fileName, pageCount, wordCount, text }
+ */
 import { NextRequest, NextResponse } from "next/server";
-import { PDFParse } from "pdf-parse";
-import path from "path";
+import { ApiError, handleRouteError } from "@/lib/api";
+import { extractPdfText, getPdfFromForm } from "@/lib/pdf";
+
+// pdf-parse requires the Node.js runtime.
+export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
   try {
-    const formData = await request.formData();
-    const file = formData.get("file") as File | null;
-
-    if (!file) {
-      return NextResponse.json(
-        { success: false, error: "No file was uploaded." },
-        { status: 400 }
-      );
-    }
-
-    if (!file.name.toLowerCase().endsWith(".pdf")) {
-      return NextResponse.json(
-        { success: false, error: "Only PDF files are supported." },
-        { status: 400 }
-      );
-    }
-
-    // Convert file to buffer
-    const arrayBuffer = await file.arrayBuffer();
-
-    // Parse the PDF text
-    let parsedData;
+    let formData: FormData;
     try {
-      const uint8Array = new Uint8Array(arrayBuffer);
-      const workerPath = path.resolve(
-        process.cwd(),
-        "node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"
-      );
-      PDFParse.setWorker(workerPath);
-      const parser = new PDFParse(uint8Array);
-      parsedData = await parser.getText();
-    } catch (parseError: any) {
-      console.error("PDF Parsing error during conversion:", parseError);
-      return NextResponse.json(
-        { success: false, error: `Failed to read PDF contents: ${parseError.message || parseError}` },
-        { status: 500 }
-      );
+      formData = await request.formData();
+    } catch {
+      throw new ApiError(400, "INVALID_FORM", "Request must be multipart/form-data with a PDF in the 'file' field.");
     }
 
-    const text = parsedData.text || "";
-    const pageCount = parsedData.total || 1;
-    const wordCount = text.split(/\s+/).filter(w => w.length > 0).length || 0;
+    // Validate upload and extract text (shared helper in lib/pdf.ts)
+    const { file, buffer } = await getPdfFromForm(formData);
+    const pdf = await extractPdfText(buffer);
 
     return NextResponse.json({
       success: true,
       fileName: file.name,
-      pageCount,
-      wordCount,
-      text: text.trim()
+      pageCount: pdf.pageCount,
+      wordCount: pdf.wordCount,
+      text: pdf.text,
     });
-
-  } catch (error: any) {
-    console.error("General API convert error:", error);
-    return NextResponse.json(
-      { success: false, error: error.message || "An unexpected error occurred during PDF conversion." },
-      { status: 500 }
-    );
+  } catch (error) {
+    return handleRouteError(error, "convert");
   }
 }

@@ -89,10 +89,10 @@ export default function ConvertPage() {
         pageCount: resData.pageCount,
         wordCount: resData.wordCount
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       clearInterval(progressTimer);
       console.error(err);
-      setErrorMsg(err.message || "An error occurred during PDF conversion.");
+      setErrorMsg(err instanceof Error && err.message ? err.message : "An error occurred during PDF conversion.");
     } finally {
       setIsConverting(false);
     }

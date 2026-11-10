@@ -1,263 +1,128 @@
+/**
+ * POST /api/summarize  — Feature 1: PDF CV/Resume → LLM summary (JSON)
+ *
+ * Request:  multipart/form-data with a PDF in the field `file`
+ *           e.g. curl -F "file=@resume.pdf" http://localhost:3000/api/summarize
+ *
+ * Response (200):
+ * {
+ *   "success": true,
+ *   "name": "...", "location": "...", "workExperience": "...",   ← required fields
+ *   "summary": "...", "keyTakeaways": [...], "topics": [...],      ← extras
+ *   "fileName": "...", "pageCount": 2, "wordCount": 540, "readingTime": 3,
+ *   "source": "llm" | "fallback", "model": "...", "isRealAI": true
+ * }
+ *
+ * If the LLM is unavailable, a local heuristic parser is used so the request
+ * still succeeds; `source: "fallback"` and `llmError` explain why.
+ * Add ?strict=true to get an error response instead of the fallback.
+ */
 import { NextRequest, NextResponse } from "next/server";
-import { PDFParse } from "pdf-parse";
-import path from "path";
+import { ApiError, handleRouteError } from "@/lib/api";
+import { extractPdfText, getPdfFromForm } from "@/lib/pdf";
+import { summarizeCv, type CvSummary } from "@/lib/openrouter";
 
-// Simple local summarization helper if no Gemini API key is configured
-function generateLocalSummary(text: string, fileName: string): {
-  summary: string;
-  keyTakeaways: string[];
-  topics: string[];
-} {
-  // Clean up whitespace
+// pdf-parse needs Node.js APIs (Buffer, fs), so never run this on the Edge runtime.
+export const runtime = "nodejs";
+// Give slow free LLMs time to answer when deployed on serverless platforms.
+export const maxDuration = 60;
+
+/**
+ * Local CV summarizer used when the LLM can't be reached.
+ * Simple heuristics only — good enough to keep the app usable offline.
+ */
+function generateLocalCvSummary(text: string): CvSummary {
+  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
   const cleanText = text.replace(/\s+/g, " ").trim();
-  const paragraphs = text
-    .split(/\n\s*\n/)
-    .map(p => p.trim())
-    .filter(p => p.length > 30);
 
-  // Try to find sentences and filter out code/TOC elements
-  const isCodeOrTOC = (s: string): boolean => {
-    const lower = s.toLowerCase();
-    
-    // TOC keywords and lists
-    if (lower.includes("daftar isi") || lower.includes("prakata") || lower.includes("abstract") || lower.includes("chapter") || lower.includes("bab ") || lower.includes("daftar gambar") || lower.includes("daftar tabel")) {
-      return true;
-    }
-    
-    // Match line items ending with dots/spaces and page numbers (TOC entries)
-    if (/\d+$/.test(s) && (lower.includes("introduction") || lower.includes("background") || lower.includes("objectives") || lower.includes("formulation") || lower.includes("benefits") || lower.includes("personalization") || lower.includes("adaptiveness") || lower.includes("consequence") || lower.includes("criterion"))) {
-      return true;
-    }
-    
-    // Code snippet signatures
-    if (lower.includes("except exception") || lower.includes("st.warning") || lower.includes("st.download") || lower.includes("with open(") || lower.includes("import ") || lower.includes("def ") || lower.includes(" = ") || lower.includes("file=") || lower.includes("label=") || lower.includes("audio_data")) {
-      return true;
-    }
-    
-    return false;
-  };
+  // Name: usually the first short line of a CV
+  const name = lines.find((l) => l.length <= 60 && /[a-z]/i.test(l)) || "Unknown";
 
-  const sentences = cleanText
-    .split(/[.!?]+/)
-    .map(s => s.trim())
-    .filter(s => s.length > 15 && s.length < 350 && !isCodeOrTOC(s));
-  
-  // Heuristic topic finder: count word frequencies (excluding common stop words)
-  const stopWords = new Set([
-    "the", "and", "a", "of", "to", "in", "is", "that", "it", "for", "on", "with", 
-    "as", "this", "are", "by", "an", "be", "this", "from", "at", "or", "was", "were",
-    "can", "has", "have", "but", "not", "which", "will", "about", "their", "there"
-  ]);
-  
-  const wordCounts: { [key: string]: number } = {};
-  const words = cleanText.toLowerCase().match(/\b[a-z]{4,15}\b/g) || [];
-  words.forEach(word => {
-    if (!stopWords.has(word)) {
-      wordCounts[word] = (wordCounts[word] || 0) + 1;
+  // Location: look for "City, Country" patterns near the top of the CV
+  let location = "Unknown";
+  for (const line of lines.slice(0, 15)) {
+    const match = line.match(/\b([A-Z][a-z]+(?:\s[A-Z][a-z]+)?),\s*([A-Z]{2,}|[A-Z][a-z]+(?:\s[A-Z][a-z]+)?)\b/);
+    if (match) {
+      location = match[0];
+      break;
     }
-  });
+  }
 
-  // Sort and get top topics
-  const topics = Object.entries(wordCounts)
+  // Work experience: grab text after the first experience-like heading
+  let workExperience = "No work experience section found.";
+  const lower = cleanText.toLowerCase();
+  for (const kw of ["work experience", "professional experience", "experience", "employment", "work history"]) {
+    const idx = lower.indexOf(kw);
+    if (idx !== -1) {
+      workExperience = cleanText.slice(idx, idx + 500).trim() + "...";
+      break;
+    }
+  }
+
+  // Topics: most frequent meaningful words
+  const stop = new Set(["with", "that", "this", "from", "have", "were", "will", "your", "their", "about", "experience", "work"]);
+  const counts: Record<string, number> = {};
+  for (const w of lower.match(/\b[a-z]{4,15}\b/g) || []) {
+    if (!stop.has(w)) counts[w] = (counts[w] || 0) + 1;
+  }
+  const topics = Object.entries(counts)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6)
-    .map(entry => entry[0].charAt(0).toUpperCase() + entry[0].slice(1));
-
-  // Extract key takeaways (sentences that contain high weight keywords)
-  const keyWords = ["important", "concluded", "result", "significantly", "study", "research", "thesis", "development", "proposed", "system", "performance", "analysis", "key", "main"];
-  const selectedTakeaways: string[] = [];
-  
-  for (const sentence of sentences) {
-    if (selectedTakeaways.length >= 5) break;
-    const containsKeyword = keyWords.some(kw => sentence.toLowerCase().includes(kw));
-    // Avoid duplicates and ensure appropriate length
-    if (containsKeyword && sentence.length > 40 && sentence.length < 150 && !selectedTakeaways.includes(sentence)) {
-      selectedTakeaways.push(sentence + ".");
-    }
-  }
-
-  // Fallback takeaways if we didn't find enough
-  if (selectedTakeaways.length < 4) {
-    if (sentences.length > 2) selectedTakeaways.push(sentences[2] + ".");
-    if (sentences.length > 5) selectedTakeaways.push(sentences[5] + ".");
-    if (sentences.length > 8) selectedTakeaways.push(sentences[8] + ".");
-    if (sentences.length > 12) selectedTakeaways.push(sentences[12] + ".");
-  }
-
-  // Construct a readable, clean structured summary
-  let summary = "";
-  const introPara = paragraphs.find(p => p.toLowerCase().includes("abstract") || p.toLowerCase().includes("introduction") || p.toLowerCase().includes("background"));
-  
-  let p1 = "";
-  if (introPara && introPara.length > 150) {
-    p1 = introPara.replace(/^(abstract|introduction)/i, "").trim().slice(0, 450) + "...";
-  } else {
-    p1 = `This document, titled "${fileName}", focuses on topics related to ${topics.slice(0, 3).join(", ") || "document management"}. ` + (sentences.slice(0, 3).join(". ") + ".");
-  }
-
-  // Create paragraph 2 with core findings/analysis (midway sentences)
-  const midIndex = Math.floor(sentences.length / 2);
-  const midSentences = sentences.slice(midIndex, midIndex + 3).join(". ") + ".";
-  const p2 = `Analysis of the core contents indicates key focal areas: ${midSentences}`;
-
-  // Create paragraph 3 with conclusions (end sentences)
-  const endIndex = Math.max(0, sentences.length - 4);
-  const endSentences = sentences.slice(endIndex, endIndex + 3).join(". ") + ".";
-  const p3 = `In conclusion, the document establishes that: ${endSentences}`;
-
-  if (sentences.length > 25) {
-    summary = `${p1}\n\n${p2}\n\n${p3}`;
-  } else {
-    summary = p1;
-  }
+    .map(([w]) => w[0].toUpperCase() + w.slice(1));
 
   return {
-    summary: summary.trim(),
-    keyTakeaways: selectedTakeaways,
-    topics: topics.length > 0 ? topics : ["General", "Document", "Analysis"]
+    name,
+    location,
+    workExperience,
+    summary: `CV of ${name}${location !== "Unknown" ? ` based in ${location}` : ""}. (Generated by the local parser — configure OpenRouter for an AI summary.)`,
+    keyTakeaways: [`Candidate: ${name}`, `Location: ${location}`],
+    topics,
   };
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const formData = await request.formData();
-    const file = formData.get("file") as File | null;
-
-    if (!file) {
-      return NextResponse.json(
-        { success: false, error: "No file was uploaded." },
-        { status: 400 }
-      );
-    }
-
-    if (!file.name.toLowerCase().endsWith(".pdf")) {
-      return NextResponse.json(
-        { success: false, error: "Only PDF files are supported." },
-        { status: 400 }
-      );
-    }
-
-    // Convert file to buffer
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-
-    // Parse the PDF text
-    let parsedData;
+    // 1. Read the upload (must be multipart/form-data)
+    let formData: FormData;
     try {
-      const uint8Array = new Uint8Array(arrayBuffer);
-      const workerPath = path.resolve(
-        process.cwd(),
-        "node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"
-      );
-      PDFParse.setWorker(workerPath);
-      const parser = new PDFParse(uint8Array);
-      parsedData = await parser.getText();
-    } catch (parseError: any) {
-      console.error("PDF Parsing error:", parseError);
-      return NextResponse.json(
-        { success: false, error: `Failed to read PDF contents: ${parseError.message || parseError}` },
-        { status: 500 }
-      );
+      formData = await request.formData();
+    } catch {
+      throw new ApiError(400, "INVALID_FORM", "Request must be multipart/form-data with a PDF in the 'file' field.");
     }
 
-    const text = parsedData.text || "";
-    const pageCount = parsedData.total || 1;
-    const wordCount = text.split(/\s+/).filter(w => w.length > 0).length || 0;
-    const readingTime = Math.max(1, Math.round(wordCount / 200)); // ~200 WPM
-
-    if (!text.trim()) {
-      return NextResponse.json(
-        { success: false, error: "The uploaded PDF appears to be empty or image-only (no extractable text)." },
-        { status: 422 }
-      );
-    }
-
-    // Check for Gemini API key
-    const geminiApiKey = process.env.GEMINI_API_KEY;
-    
-    if (geminiApiKey) {
-      try {
-        // Call official Gemini API for a premium AI summary
-        const prompt = `You are DocuSmart, an AI document assistant. 
-Review the following extracted text from the document "${file.name}" (which may contain up to 100+ pages). 
-Provide a detailed, comprehensive, and structured summary report that maintains the integrity of the original document:
-
-1. A detailed, well-structured executive summary. Break it down into 2-3 logical paragraphs: an introduction/purpose, a detailed breakdown of core concepts/methodologies, and a conclusion. Bold key terms to make the layout clean and readable.
-2. exactly 5 key takeaways or action items as bullet points.
-3. Up to 6 key topical tags (single words or short phrases).
-
-Respond strictly in JSON format as follows:
-{
-  "summary": "your structured multi-paragraph executive summary here",
-  "keyTakeaways": ["takeaway 1", "takeaway 2", "takeaway 3", "takeaway 4", "takeaway 5"],
-  "topics": ["topic1", "topic2", "topic3", "topic4", "topic5", "topic6"]
-}
-
-Extracted Text (truncated if very large):
-${text.slice(0, 1000000)}`;
-
-        const geminiResponse = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiApiKey}`,
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: {
-                responseMimeType: "application/json",
-              },
-            }),
-          }
-        );
-
-        if (geminiResponse.ok) {
-          const resJson = await geminiResponse.json();
-          const responseText = resJson.candidates?.[0]?.content?.parts?.[0]?.text || "";
-          
-          if (responseText.trim()) {
-            const aiData = JSON.parse(responseText.trim());
-            return NextResponse.json({
-              success: true,
-              fileName: file.name,
-              wordCount,
-              pageCount,
-              readingTime,
-              summary: aiData.summary,
-              keyTakeaways: aiData.keyTakeaways,
-              topics: aiData.topics,
-              isRealAI: true
-            });
-          }
-        }
-        console.warn("Gemini API call returned non-ok status or empty text, falling back to local processor.");
-      } catch (geminiError) {
-        console.error("Error calling Gemini API:", geminiError);
-        // Fall back to local parsing
-      }
-    }
-
-    // Run the local heuristic text summarizer (works perfectly out of the box!)
-    const localSummaryData = generateLocalSummary(text, file.name);
-
-    return NextResponse.json({
-      success: true,
+    // 2. Validate the PDF and extract its text (lib/pdf.ts)
+    const { file, buffer } = await getPdfFromForm(formData);
+    const pdf = await extractPdfText(buffer);
+    const meta = {
       fileName: file.name,
-      wordCount,
-      pageCount,
-      readingTime,
-      summary: localSummaryData.summary,
-      keyTakeaways: localSummaryData.keyTakeaways,
-      topics: localSummaryData.topics,
-      isRealAI: false
-    });
+      pageCount: pdf.pageCount,
+      wordCount: pdf.wordCount,
+      readingTime: Math.max(1, Math.round(pdf.wordCount / 200)), // ~200 words/min
+    };
 
-  } catch (error: any) {
-    console.error("General API error:", error);
-    return NextResponse.json(
-      { success: false, error: error.message || "An unexpected error occurred." },
-      { status: 500 }
-    );
+    // 3. Summarize with the LLM via OpenRouter (lib/openrouter.ts)
+    const strict = request.nextUrl.searchParams.get("strict") === "true";
+    try {
+      const { data, model } = await summarizeCv(pdf.text);
+      return NextResponse.json({ success: true, ...data, ...meta, source: "llm", model, isRealAI: true });
+    } catch (llmError) {
+      // In strict mode surface the LLM error; otherwise fall back gracefully.
+      if (strict) throw llmError;
+      const reason = llmError instanceof ApiError ? llmError.message : "LLM request failed.";
+      console.warn("[summarize] LLM unavailable, using local fallback:", reason);
+
+      // 4. Fallback: local heuristic summary so the app still works
+      return NextResponse.json({
+        success: true,
+        ...generateLocalCvSummary(pdf.text),
+        ...meta,
+        source: "fallback",
+        model: null,
+        llmError: reason,
+        isRealAI: false,
+      });
+    }
+  } catch (error) {
+    return handleRouteError(error, "summarize");
   }
 }
