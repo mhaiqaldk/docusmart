@@ -4,8 +4,15 @@
  * Uses `pdf-parse` v2 (class-based API: `new PDFParse({ data }).getText()`),
  * which wraps Mozilla's pdf.js. Shared by /api/summarize and /api/convert.
  */
-import { existsSync } from "fs";
-import path from "path";
+// IMPORTANT: this import must come BEFORE "pdf-parse".
+// `pdf-parse/worker` is pdf-parse's helper for servers and serverless hosts
+// (Vercel, Docker, Lambda). On import it:
+//   1. installs DOMMatrix / Path2D / ImageData globals (via @napi-rs/canvas),
+//      which pdf.js needs at load time; without them it crashes on servers
+//      that don't happen to provide them (this broke every PDF route on Vercel);
+//   2. exposes the pdf.js worker as an inline data URL (getData), so we don't
+//      depend on a worker file existing at a particular path on disk.
+import { CanvasFactory, getData } from "pdf-parse/worker";
 import { PDFParse } from "pdf-parse";
 import { ApiError } from "./api";
 
@@ -19,16 +26,9 @@ export interface ExtractedPdf {
   wordCount: number;
 }
 
-// Point pdf.js at its worker file explicitly. Next.js bundling can break
-// pdf.js's automatic worker discovery, so we resolve it from node_modules.
-// The file is also traced into the standalone/Docker build (see next.config.ts).
-const workerPath = path.resolve(
-  process.cwd(),
-  "node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs"
-);
-if (existsSync(workerPath)) {
-  PDFParse.setWorker(workerPath);
-}
+// Use the inline worker so pdf.js never has to locate pdf.worker.mjs on disk.
+// This works the same locally, in Docker and on Vercel.
+PDFParse.setWorker(getData());
 
 /**
  * Pull the uploaded file out of multipart form data and validate it.
@@ -72,7 +72,8 @@ export async function getPdfFromForm(formData: FormData): Promise<{ file: File; 
  *         (e.g. a scanned image-only CV).
  */
 export async function extractPdfText(buffer: Buffer): Promise<ExtractedPdf> {
-  const parser = new PDFParse({ data: buffer });
+  // CanvasFactory comes from pdf-parse/worker (server-side canvas implementation)
+  const parser = new PDFParse({ data: buffer, CanvasFactory });
   try {
     // pageJoiner "" removes pdf-parse's default "-- 1 of 3 --" page markers,
     // which would otherwise pollute the text we send to the LLM.
