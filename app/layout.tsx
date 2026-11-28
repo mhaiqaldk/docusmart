@@ -15,6 +15,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "DocuSmart",
   description: "AI-powered PDF summarizer",
+  appleWebApp: { title: "DocuSmart" },
 };
 
 export default function RootLayout({
