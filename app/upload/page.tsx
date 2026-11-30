@@ -69,18 +69,18 @@ export default function UploadPage() {
       <div className="max-w-md mx-auto bg-white rounded-xl border border-slate-200 shadow-sm p-6 mt-8">
         
         {/* Navigation Breadcrumb */}
-        <div className="text-xs text-slate-500 mb-4 flex gap-2 items-center">
+        <div className="font-mono text-xs text-slate-500 mb-4 flex gap-2 items-center">
           <Link href="/" className="hover:text-blue-600 transition">Home</Link>
           <span>/</span>
-          <span className="text-slate-700 font-medium">Upload PDF</span>
+          <span className="text-slate-700 font-medium">CV summary</span>
         </div>
 
-        <h1 className="text-2xl font-bold mb-2 text-slate-900 border-b border-slate-100 pb-3">
-          Upload Document
+        <h1 className="text-3xl font-extrabold tracking-[-0.03em] mb-2 text-slate-900 border-b border-slate-100 pb-3">
+          Summarise a CV
         </h1>
         
         <p className="text-sm text-slate-600 mb-6">
-          Upload a PDF report, assignment, or thesis draft. We will extract its text and generate a structured summary.
+          Upload a CV as a PDF. We&apos;ll pull out the name, skills, experience and the main highlights.
         </p>
 
         {/* Drag and Drop Zone */}
@@ -114,7 +114,7 @@ export default function UploadPage() {
           </div>
 
           <p className="text-slate-700 font-medium mb-2 text-sm">
-            {selectedFile ? selectedFile.name : "Drag & Drop your PDF file here"}
+            {selectedFile ? selectedFile.name : "Drop your CV here"}
           </p>
 
           <p className="text-xs text-slate-400 mb-4">
@@ -166,7 +166,7 @@ export default function UploadPage() {
                 : "bg-slate-300 text-slate-500 cursor-not-allowed"
             }`}
           >
-            Analyze Document
+            Summarise
           </button>
         </div>
 

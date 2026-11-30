@@ -126,13 +126,13 @@ export default function ConvertPage() {
       }`}>
         
         {/* Navigation Breadcrumb */}
-        <div className="text-xs text-slate-500 mb-4 flex gap-2 items-center">
+        <div className="font-mono text-xs text-slate-500 mb-4 flex gap-2 items-center">
           <Link href="/" className="hover:text-blue-600 transition">Home</Link>
           <span>/</span>
           <span className="text-slate-700 font-medium">PDF to Text</span>
         </div>
 
-        <h1 className="text-2xl font-bold mb-2 text-slate-900 border-b border-slate-100 pb-3">
+        <h1 className="text-3xl font-extrabold tracking-[-0.03em] mb-2 text-slate-900 border-b border-slate-100 pb-3">
           PDF to Text Converter
         </h1>
         

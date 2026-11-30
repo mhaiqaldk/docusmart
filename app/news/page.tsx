@@ -94,7 +94,7 @@ export default function NewsPage() {
       <div className="max-w-3xl mx-auto">
 
         {/* Navigation Breadcrumb */}
-        <div className="text-xs text-slate-500 mb-4 flex gap-2 items-center">
+        <div className="font-mono text-xs text-slate-500 mb-4 flex gap-2 items-center">
           <Link href="/" className="hover:text-blue-600 transition">Home</Link>
           <span>/</span>
           <span className="text-slate-700 font-medium">News Search</span>
@@ -110,7 +110,7 @@ export default function NewsPage() {
               </svg>
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-slate-900">News Search</h1>
+              <h1 className="text-3xl font-extrabold tracking-[-0.03em] text-slate-900">News Search</h1>
               <p className="text-xs text-slate-400 mt-0.5">Search relevant news by topic or area using Tavily AI</p>
             </div>
           </div>
@@ -123,7 +123,7 @@ export default function NewsPage() {
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSearch()}
               placeholder="Optional keywords, e.g. OpenAI, layoffs, funding..."
-              className="flex-1 border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition"
+              className="flex-1 min-w-0 border border-slate-300 rounded-xl px-4 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 transition"
             />
             <button
               onClick={() => handleSearch()}
@@ -155,7 +155,7 @@ export default function NewsPage() {
 
           {/* Area chips: pick the news area (combined with keywords if any) */}
           <div>
-            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-2">News Area</p>
+            <p className="text-[10px] text-slate-400 font-bold font-mono uppercase tracking-wider mb-2">News Area</p>
             <div className="flex flex-wrap gap-2">
               {AREAS.map(({ key, label }) => (
                 <button
@@ -226,7 +226,7 @@ export default function NewsPage() {
                   <svg className="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
                   </svg>
-                  <span className="text-xs font-bold uppercase tracking-wider text-emerald-700">AI Summary</span>
+                  <span className="text-xs font-bold font-mono uppercase tracking-wider text-emerald-700">AI Summary</span>
                 </div>
                 <p className="text-sm text-emerald-900 leading-relaxed">{result.answer}</p>
               </div>

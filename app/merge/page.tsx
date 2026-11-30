@@ -106,13 +106,13 @@ export default function MergePage() {
       <div className="max-w-md mx-auto bg-white rounded-xl border border-slate-200 shadow-sm p-6 mt-8">
         
         {/* Navigation Breadcrumb */}
-        <div className="text-xs text-slate-500 mb-4 flex gap-2 items-center">
+        <div className="font-mono text-xs text-slate-500 mb-4 flex gap-2 items-center">
           <Link href="/" className="hover:text-blue-600 transition">Home</Link>
           <span>/</span>
           <span className="text-slate-700 font-medium">Merge PDFs</span>
         </div>
 
-        <h1 className="text-2xl font-bold mb-2 text-slate-900 border-b border-slate-100 pb-3">
+        <h1 className="text-3xl font-extrabold tracking-[-0.03em] mb-2 text-slate-900 border-b border-slate-100 pb-3">
           Merge PDF Files
         </h1>
         
@@ -167,7 +167,7 @@ export default function MergePage() {
         {/* Selected Files List */}
         {files.length > 0 && (
           <div className="mt-6 border-t border-slate-100 pt-4">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
+            <h3 className="text-xs font-bold font-mono uppercase tracking-wider text-slate-400 mb-3">
               Document Sequence ({files.length})
             </h3>
             

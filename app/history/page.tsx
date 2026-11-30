@@ -82,7 +82,7 @@ export default function HistoryPage() {
       <div className="max-w-3xl mx-auto bg-white rounded-xl border border-slate-200 shadow-sm p-6 mt-6">
         
         {/* Navigation Breadcrumb */}
-        <div className="text-xs text-slate-500 mb-4 flex gap-2 items-center">
+        <div className="font-mono text-xs text-slate-500 mb-4 flex gap-2 items-center">
           <Link href="/" className="hover:text-blue-600 transition">Home</Link>
           <span>/</span>
           <span className="text-slate-700 font-medium">History Log</span>
@@ -91,7 +91,7 @@ export default function HistoryPage() {
         {/* Header Section */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4 mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">
+            <h1 className="text-3xl font-extrabold tracking-[-0.03em] text-slate-900">
               Document History Log
             </h1>
             <p className="text-xs text-slate-400 mt-1">
@@ -134,7 +134,7 @@ export default function HistoryPage() {
         ) : (
           <div className="space-y-4">
             {/* Table structure (responsive block divs) */}
-            <div className="hidden sm:grid grid-cols-12 gap-2 text-xs font-bold uppercase tracking-wider text-slate-400 pb-2 border-b border-slate-200 px-3">
+            <div className="hidden sm:grid grid-cols-12 gap-2 text-xs font-bold font-mono uppercase tracking-wider text-slate-400 pb-2 border-b border-slate-200 px-3">
               <div className="col-span-6">Document Title</div>
               <div className="col-span-2 text-center">Stats</div>
               <div className="col-span-3 text-center">Date Analyzed</div>

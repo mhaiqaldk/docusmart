@@ -1,26 +1,247 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+  "Highlighter on paper"
+  Warm paper neutrals, ink-black actions, one highlighter-pink mark.
+  The pages use Tailwind's slate/blue/emerald/red/purple class names, so
+  we re-map those palettes here: every page picks up the new look at once.
+*/
+@theme {
+  --font-sans: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  /* the one accent: highlighter pink */
+  --color-mark: #ff7eb6;
+
+  /* white = brightest paper, so cards sit just above the page */
+  --color-white: #fffdf8;
+
+  /* slate = warm paper -> ink neutrals */
+  --color-slate-50: #f4f1ea;
+  --color-slate-100: #ebe6da;
+  --color-slate-200: #ddd6c6;
+  --color-slate-300: #c7bead;
+  --color-slate-400: #6f685c;
+  --color-slate-500: #625b50;
+  --color-slate-600: #4f4a41;
+  --color-slate-700: #3b3730;
+  --color-slate-800: #27241f;
+  --color-slate-900: #1a1815;
+  --color-slate-950: #110f0d;
+
+  /* blue = ink (main actions are solid ink, not blue) */
+  --color-blue-50: #efeadf;
+  --color-blue-100: #e6dfd0;
+  --color-blue-200: #d4cab6;
+  --color-blue-300: #b3a890;
+  --color-blue-400: #686155;
+  --color-blue-500: #4a453c;
+  --color-blue-600: #1a1815;
+  --color-blue-700: #000000;
+  --color-blue-800: #1a1815;
+  --color-blue-900: #1a1815;
+  --color-blue-950: #110f0d;
+
+  /* purple (AI badge) = same ink family */
+  --color-purple-50: #efeadf;
+  --color-purple-100: #e6dfd0;
+  --color-purple-200: #d4cab6;
+  --color-purple-600: #1a1815;
+  --color-purple-700: #1a1815;
+
+  /* emerald = deep fountain-pen green, only for "done / success" */
+  --color-emerald-50: #e9f0e8;
+  --color-emerald-100: #d5e4d5;
+  --color-emerald-200: #b3cfb6;
+  --color-emerald-300: #8db793;
+  --color-emerald-400: #4f8a5c;
+  --color-emerald-500: #357046;
+  --color-emerald-600: #2b5f3b;
+  --color-emerald-700: #224d30;
+  --color-emerald-800: #1a3c25;
+  --color-emerald-900: #13301d;
+  --color-emerald-950: #0c2013;
+
+  /* red = correction-pen vermilion, only for errors */
+  --color-red-50: #fbece6;
+  --color-red-100: #f6d9cd;
+  --color-red-200: #eebba7;
+  --color-red-300: #e39478;
+  --color-red-400: #d6704f;
+  --color-red-500: #ad441f;
+  --color-red-600: #a84222;
+  --color-red-700: #8c361b;
+  --color-red-800: #6f2b16;
+  --color-red-900: #561f0f;
+
+  /* lifted paper: a tight contact shadow plus a soft, warm drop */
+  --shadow-sm: 0 1px 1px rgb(70 50 20 / 0.06), 0 8px 18px -6px rgb(70 50 20 / 0.12), 0 28px 48px -24px rgb(70 50 20 / 0.2);
+  --shadow: var(--shadow-sm);
+  --shadow-md: 0 1px 1px rgb(70 50 20 / 0.07), 0 12px 24px -8px rgb(70 50 20 / 0.16), 0 36px 60px -28px rgb(70 50 20 / 0.26);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--color-slate-50);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  /* a warm desk lamp from the top left */
+  background:
+    radial-gradient(120% 70% at 10% -10%, #fbf8f1 0%, transparent 60%),
+    radial-gradient(90% 60% at 100% 110%, #e9e2d2 0%, transparent 60%),
+    var(--color-slate-50);
+  background-attachment: fixed;
+  color: var(--color-slate-800);
+  font-family: var(--font-sans);
+}
+
+/* paper grain over everything (pointer-events off, so it never blocks taps) */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  opacity: 0.32;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .28 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* pages render their main card straight on the desk; main pages get bg-slate-50,
+   so let the body's lamp light show through and stack a second sheet behind the card */
+main.bg-slate-50 {
+  background: transparent;
+  isolation: isolate;
+  overflow-x: clip;
+}
+main > .bg-white.rounded-xl {
+  position: relative;
+}
+main > .bg-white.rounded-xl::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: #f8f4ec;
+  border: 1px solid var(--color-slate-200);
+  box-shadow: var(--shadow-sm);
+  transform: rotate(-1.4deg) translate(-3px, 7px);
+}
+
+/* ---------- home: stack of sheets ---------- */
+.stack {
+  position: relative;
+  height: 320px;
+  max-width: 400px;
+  margin-inline: auto;
+}
+.sheet {
+  position: absolute;
+  inset: 0 12% 0 6%;
+  border-radius: 10px;
+  background: var(--color-white);
+  border: 1px solid var(--color-slate-200);
+  box-shadow: var(--shadow-md);
+}
+.sheet-back {
+  background: #f1ece1;
+  transform: rotate(-7deg) translate(-14px, 10px);
+}
+.sheet-mid {
+  background: #f8f4ec;
+  transform: rotate(4deg) translate(16px, 4px);
+}
+.sheet-top {
+  padding: 26px 24px;
+  transform: rotate(-1deg);
+}
+.sheet-top .ln {
+  height: 7px;
+  border-radius: 4px;
+  background: var(--color-slate-200);
+  margin-top: 9px;
+}
+.note {
+  position: absolute;
+  right: 0;
+  bottom: 18px;
+  width: 52%;
+  padding: 14px 16px 16px;
+  border-radius: 10px;
+  background: var(--color-slate-900);
+  color: var(--color-white);
+  box-shadow: var(--shadow-md);
+  transform: rotate(3deg);
+}
+.note li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  line-height: 1.3;
+  margin-top: 7px;
+}
+.note li::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-mark);
+  flex: none;
+}
+@media (min-width: 768px) {
+  .stack {
+    height: 380px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet-back { animation: fan-back 0.9s 0.1s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .sheet-mid { animation: fan-mid 0.9s 0.1s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .sheet-top { animation: rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .note { animation: note-in 0.7s 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+  @keyframes fan-back { from { transform: rotate(-1deg) translate(0, 0); } }
+  @keyframes fan-mid { from { transform: rotate(-1deg) translate(0, 0); } }
+  @keyframes rise { from { transform: rotate(-1deg) translateY(18px); opacity: 0; } }
+  @keyframes note-in { from { transform: rotate(8deg) translate(20px, 24px); opacity: 0; } }
+}
+
+::selection {
+  background: var(--color-mark);
+  color: var(--color-slate-900);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-mark);
+  outline-offset: 2px;
+}
+
+/* a hand-drawn highlighter stroke behind a word */
+.mark {
+  background: linear-gradient(
+    100deg,
+    transparent 0.6%,
+    var(--color-mark) 2%,
+    var(--color-mark) 97%,
+    transparent 99%
+  );
+  background-size: 100% 0.62em;
+  background-position: 0 88%;
+  background-repeat: no-repeat;
+  padding: 0 0.08em;
+  margin: 0 -0.04em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mark-draw {
+    animation: mark-draw 0.7s 0.5s cubic-bezier(0.6, 0, 0.2, 1) both;
+  }
+  @keyframes mark-draw {
+    from {
+      background-size: 0% 0.62em;
+    }
+  }
 }

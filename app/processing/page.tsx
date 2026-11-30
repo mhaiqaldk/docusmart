@@ -134,7 +134,7 @@ export default function ProcessingPage() {
     <main className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 font-sans">
       <div className="max-w-md w-full bg-white rounded-xl border border-slate-200 shadow-sm p-8 text-center">
         
-        <h1 className="text-xl font-bold mb-4 text-slate-900">
+        <h1 className="text-2xl font-extrabold tracking-[-0.03em] mb-4 text-slate-900">
           {errorMsg ? "Processing Error" : "Processing Document..."}
         </h1>
 
