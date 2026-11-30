@@ -87,10 +87,10 @@ export default function Home() {
           <p className="font-mono text-xs text-slate-500 mb-2">Contents</p>
           <ol className="border-t border-slate-900 md:grid md:grid-cols-4">
             {tools.map((tool, i) => (
-              <li key={tool.href} className="border-b border-slate-200 md:border-b-0 md:border-r md:last:border-r-0">
+              <li key={tool.href} className="border-b border-slate-200 md:border-b-0 md:border-r md:last:border-r-0 md:px-5 md:first:pl-0 md:last:pr-0">
                 <Link
                   href={tool.href}
-                  className="group flex md:flex-col items-baseline md:items-start gap-4 md:gap-6 py-4 md:py-5 md:px-5 md:first:pl-0 hover:bg-white/60 transition -mx-2 px-2 md:mx-0 rounded-md md:h-full"
+                  className="group flex md:flex-col items-baseline md:items-start gap-4 md:gap-6 py-4 md:py-5 hover:bg-white/60 transition -mx-2 px-2 md:mx-0 md:px-0 rounded-md md:h-full"
                 >
                   <span className="font-mono text-xs text-slate-500 w-5 shrink-0">0{i + 1}</span>
                   <span className="flex-1 min-w-0">
