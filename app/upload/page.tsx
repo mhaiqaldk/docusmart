@@ -149,6 +149,12 @@ export default function UploadPage() {
           </div>
         )}
 
+        {/* Privacy note: say where the CV goes before the user sends it */}
+        <p className="mt-4 text-xs text-slate-500 leading-relaxed">
+          The text of your CV is sent to an AI service (OpenRouter) to write the summary.
+          DocuSmart doesn&apos;t keep your file. Results are saved only in this browser&apos;s history.
+        </p>
+
         {/* Action Button */}
         <div className="mt-6 flex justify-between gap-4">
           <Link
