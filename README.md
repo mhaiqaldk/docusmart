@@ -92,6 +92,7 @@ The image is a multi-stage build on `node:20-alpine` using Next.js `standalone` 
 | `TAVILY_API_KEY` | yes (Feature 2) | n/a | Tavily API key |
 | `DEFAULT_NEWS_AREA` | no | `tech` | Area used when a news request has no query or area |
 | `MAX_PDF_SIZE_MB` | no | `10` | Maximum upload size |
+| `MAX_PDF_PAGES` | no | `100` | Maximum pages in an uploaded PDF |
 | `NEXT_PUBLIC_SITE_URL` | no | `http://localhost:3000` | Sent to OpenRouter as `HTTP-Referer` |
 
 > Free OpenRouter models come and go. If summaries fail, pick a current free model from <https://openrouter.ai/models?max_price=0> and set `OPENROUTER_MODEL`.
@@ -230,6 +231,7 @@ Every error uses the same shape:
 |---|---|---|
 | 400 | `NO_FILE`, `EMPTY_FILE`, `NOT_A_PDF`, `INVALID_FORM`, `INVALID_QUERY`, `INVALID_JSON` | Bad input |
 | 413 | `FILE_TOO_LARGE` | PDF bigger than `MAX_PDF_SIZE_MB` |
+| 413 | `TOO_MANY_PAGES` | PDF has more pages than `MAX_PDF_PAGES` |
 | 422 | `NO_TEXT`, `PDF_PARSE_FAILED` | Scanned/image-only, corrupted or password-protected PDF |
 | 502 | `LLM_ERROR`, `LLM_BAD_RESPONSE`, `SEARCH_ERROR`, `*_UNREACHABLE` | OpenRouter / Tavily failed |
 | 503 | `LLM_NOT_CONFIGURED`, `SEARCH_NOT_CONFIGURED` | Missing API key |
@@ -252,7 +254,7 @@ PDFs are validated by their content (`%PDF-` header), not just the file extensio
 - **Free LLM models:** OpenRouter's free models can be rate-limited, slow (5–30 s), or removed. The app retries bad replies, falls back to other free models via `openrouter/free`, and finally to a local heuristic parser (`"source": "fallback"`), which is much less accurate.
 - **LLM accuracy:** summaries can occasionally miss or misread details; the prompt instructs the model not to invent information, but outputs should be reviewed.
 - Only the first ~15,000 characters of a CV are sent to the LLM (enough for typical 1–4 page CVs).
-- Max upload size is 10 MB (configurable via `MAX_PDF_SIZE_MB`).
+- Max upload size is 10 MB (configurable via `MAX_PDF_SIZE_MB`) and max 100 pages (`MAX_PDF_PAGES`).
 - Tavily's free plan has a monthly request quota; news dates are only as accurate as the publisher metadata Tavily returns (some articles have no date → `null`).
 - No authentication or rate limiting on the API: it is intended for local/demo use. Add an API key or gateway before exposing it publicly.
 - History is stored in the browser's `localStorage` only (no database).

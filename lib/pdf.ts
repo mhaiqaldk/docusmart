@@ -19,6 +19,13 @@ import { ApiError } from "./api";
 /** Max upload size (default 10 MB). Override with MAX_PDF_SIZE_MB. */
 export const MAX_PDF_BYTES = Number(process.env.MAX_PDF_SIZE_MB || 10) * 1024 * 1024;
 
+/**
+ * Max pages we read (default 100). Override with MAX_PDF_PAGES.
+ * The byte limit alone isn't enough: a tiny PDF can hold tens of thousands of
+ * empty pages, and reading them all blocks the server for over a minute.
+ */
+export const MAX_PDF_PAGES = Number(process.env.MAX_PDF_PAGES || 100);
+
 /** Result of extracting text from a PDF. */
 export interface ExtractedPdf {
   text: string;
@@ -77,7 +84,15 @@ export async function extractPdfText(buffer: Buffer): Promise<ExtractedPdf> {
   try {
     // pageJoiner "" removes pdf-parse's default "-- 1 of 3 --" page markers,
     // which would otherwise pollute the text we send to the LLM.
-    const result = await parser.getText({ pageJoiner: "" });
+    // `first` stops pdf.js after MAX_PDF_PAGES pages; `total` still reports the real count.
+    const result = await parser.getText({ pageJoiner: "", first: MAX_PDF_PAGES });
+    if (result.total > MAX_PDF_PAGES) {
+      throw new ApiError(
+        413,
+        "TOO_MANY_PAGES",
+        `The PDF has ${result.total} pages. Maximum is ${MAX_PDF_PAGES} pages.`
+      );
+    }
     const text = (result.text || "").trim();
 
     if (!text) {
