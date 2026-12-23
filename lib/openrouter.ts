@@ -53,7 +53,8 @@ Return ONLY a JSON object (no markdown, no commentary) with exactly these keys:
   "keyTakeaways": string[],  // 3-5 short highlights
   "topics": string[]         // up to 6 short skill/industry tags
 }
-Only use information present in the CV. Do not invent details.`;
+Only use information present in the CV. Do not invent details.
+Do not add skills, tools, technologies, companies, schools or dates that the CV does not state, even if they usually go together (for example, do not add JavaScript because the CV says React).`;
 
 /**
  * Ask the LLM to summarize CV text into a CvSummary.
@@ -133,7 +134,16 @@ async function requestCvSummary(cvText: string): Promise<{ data: CvSummary; mode
     throw new ApiError(502, "LLM_ERROR", `LLM request failed: ${reason}.`);
   }
 
-  const json = await response.json();
+  // The timeout can also fire while the reply body is still downloading.
+  let json;
+  try {
+    json = await response.json();
+  } catch (error) {
+    if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+      throw new ApiError(504, "LLM_TIMEOUT", "The LLM took too long to respond. Please try again.");
+    }
+    throw new ApiError(502, "LLM_BAD_RESPONSE", "The LLM reply could not be read.");
+  }
   const content: string = json?.choices?.[0]?.message?.content ?? "";
   const usedModel: string = json?.model || model;
   try {
