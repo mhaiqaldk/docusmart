@@ -62,23 +62,16 @@ export function generateLocalCvSummary(text: string): CvSummary {
     }
   }
 
-  // Topics: most frequent meaningful words
-  const stop = new Set(["with", "that", "this", "from", "have", "were", "will", "your", "their", "about", "experience", "work"]);
-  const nameParts: string[] = name.toLowerCase().match(/[a-z]+/g) || [];
-  nameParts.push(nameParts.join(""));
-  const counts: Record<string, number> = {};
-  for (const w of lower.match(/\b[a-z]{4,15}\b/g) || []) {
-    if (!stop.has(w) && !nameParts.includes(w)) counts[w] = (counts[w] || 0) + 1;
-  }
-  const topics = Object.entries(counts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 6)
-    .map(([w]) => w[0].toUpperCase() + w.slice(1));
-
   // Summary: only words copied from the CV, plus the labels and the note
   const sections = readSections(lines);
   const education = sections.education.slice(0, 2).map((l) => l.text).join("; ");
-  const skills = sections.skills.flatMap((l) => l.text.split(/\s*[,;|•]\s*/)).filter(Boolean).slice(0, 8).join(", ");
+  // "Tools: Excel, SQL" becomes ["Excel", "SQL"]
+  const skillList = sections.skills
+    .flatMap((l) => l.text.replace(/^[^:,]{1,30}:\s*/, "").split(/\s*[,;|•]\s*/))
+    .filter(Boolean);
+  const skills = skillList.slice(0, 8).join(", ");
+  // Tags: short skills only, so a whole sentence never becomes a tag
+  const topics = [...new Set(skillList.filter((skill) => skill.length <= 30))].slice(0, 6);
   // A role line is a title line: not a bullet, a date, or the rest of a wrapped sentence
   const dateLine = /^(\d|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{4})/i;
   const roles = sections.roles
