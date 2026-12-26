@@ -54,7 +54,9 @@ Return ONLY a JSON object (no markdown, no commentary) with exactly these keys:
   "topics": string[]         // up to 6 short skill/industry tags
 }
 Only use information present in the CV. Do not invent details.
-Do not add skills, tools, technologies, companies, schools or dates that the CV does not state, even if they usually go together (for example, do not add JavaScript because the CV says React).`;
+Do not add skills, tools, technologies, companies, schools or dates that the CV does not state, even if they usually go together (for example, do not add JavaScript because the CV says React).
+Do not add duties or responsibilities either: describe each job using only the tasks the CV lists for it (for example, "served customers" does not mean the candidate also handled cash or trained staff). If a job has no tasks listed, give only the role, company and dates. A short CV should get a short summary; never pad it with goals, ambitions, strengths or what the skills could be used for. This applies to "summary" and "keyTakeaways" too.
+Every tag in "topics" must be a skill or field the CV itself states (translating it to English is fine).`;
 
 /**
  * Ask the LLM to summarize CV text into a CvSummary.
