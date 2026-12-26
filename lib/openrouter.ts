@@ -20,8 +20,11 @@ export const DEFAULT_MODEL = "google/gemma-4-31b-it:free";
  */
 const FALLBACK_MODEL = "openrouter/free";
 
-/** How long to wait for the LLM before giving up (ms). */
-const TIMEOUT_MS = 60_000;
+/**
+ * Total time for the LLM, retries included (ms). Must stay below the route's
+ * maxDuration (60s), or the server kills the request before we can answer.
+ */
+const TIMEOUT_MS = 50_000;
 
 /** Max characters of CV text sent to the LLM (keeps prompts within free-tier limits). */
 const MAX_CV_CHARS = 15_000;
@@ -67,9 +70,10 @@ export async function summarizeCv(cvText: string): Promise<{ data: CvSummary; mo
   // Free models occasionally reply with malformed/non-JSON output, so retry
   // once on a bad reply. Other errors (bad key, timeout…) are not retried.
   const MAX_ATTEMPTS = 3;
+  const deadline = Date.now() + TIMEOUT_MS;
   for (let attempt = 1; ; attempt++) {
     try {
-      return await requestCvSummary(cvText);
+      return await requestCvSummary(cvText, deadline);
     } catch (error) {
       const retryable = error instanceof ApiError && error.code === "LLM_BAD_RESPONSE";
       if (!retryable || attempt >= MAX_ATTEMPTS) throw error;
@@ -79,7 +83,7 @@ export async function summarizeCv(cvText: string): Promise<{ data: CvSummary; mo
 }
 
 /** Single OpenRouter request + parse (see summarizeCv for retries). */
-async function requestCvSummary(cvText: string): Promise<{ data: CvSummary; model: string }> {
+async function requestCvSummary(cvText: string, deadline: number): Promise<{ data: CvSummary; model: string }> {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) {
     throw new ApiError(503, "LLM_NOT_CONFIGURED", "OPENROUTER_API_KEY is not set on the server.");
@@ -114,7 +118,7 @@ async function requestCvSummary(cvText: string): Promise<{ data: CvSummary; mode
         // Keep any reasoning short and out of the reply (OpenRouter option)
         reasoning: { effort: "low", exclude: true },
       }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(Math.max(0, deadline - Date.now())),
     });
   } catch (error) {
     if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
