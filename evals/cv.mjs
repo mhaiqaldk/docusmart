@@ -142,20 +142,25 @@ function ground(out, cv) {
   for (const y of new Set(t.match(/\b(19|20)\d\d\b/g) ?? [])) if (!c.includes(y)) fail.push(`year ${y} is not in the CV`);
   // 2. watch-list names that are not in the CV
   for (const w of WATCH) if (has(t, w) && !has(c, w)) fail.push(`"${w}" is not in the CV`);
-  // 3. capitalised words in the middle of a sentence (company, school, place, tool) must be in the CV
+  // 3. no guessed gender: a pronoun is only allowed if the CV uses it
+  for (const w of ["he", "she", "his", "her", "him"]) if (has(t, w) && !has(c, w)) fail.push(`pronoun "${w}" is not in the CV`);
+  // 4. capitalised words in the middle of a sentence (company, school, place, tool) must be in the CV
   const prose = [out.workExperience, out.summary, ...(out.keyTakeaways ?? [])].join("\n"); // topics are Title Case tags, checked below
   for (const line of prose.split("\n")) {
     const toks = line.match(/(?:^|\s)[A-Za-z][\w&.+#'-]*/g) ?? [];
-    let startOfSentence = true;
+    let from = 0;
     for (const raw of toks) {
       const tok = raw.trim();
+      // Look at the text before the word, so "(2023). Pursuing" counts as a new sentence.
+      const at = line.indexOf(tok, from);
+      from = at + tok.length;
+      const startOfSentence = /(^|[.!?:]["')\]]*)\s*$/.test(line.slice(0, at));
       const word = tok.replace(/[.,;:!?)"']+$/, "");
       if (/^[A-Z]/.test(word) && !startOfSentence && !SKIP.has(word.toLowerCase()) && !common(word) && !has(c, norm(word)) && !fail.some((f) => f.includes(`"${norm(word)}"`)))
         (/^[A-Z0-9&]+$/.test(word) ? review : fail).push(`${/^[A-Z0-9&]+$/.test(word) ? "term " : ""}"${word}" is not in the CV`);
-      startOfSentence = /[.!?:]$/.test(tok);
     }
   }
-  // 4. topics must come from the CV; abstract ones go to a person
+  // 5. topics must come from the CV; abstract ones go to a person
   for (const topic of out.topics ?? []) {
     const words = norm(topic).split(/[^a-z0-9+#.]+/).filter((w) => w.length > 2);
     if (!has(c, norm(topic)) && !words.every((w) => c.includes(w.slice(0, 5)))) review.push(`topic "${topic}" is not worded in the CV`);
