@@ -10,6 +10,7 @@
  *   NEXT_PUBLIC_SITE_URL (optional) – sent as HTTP-Referer for OpenRouter attribution
  */
 import { ApiError } from "./api";
+import { removeGuessedGender } from "./guard";
 
 /** Default free model. Free models change over time — override via OPENROUTER_MODEL. */
 export const DEFAULT_MODEL = "google/gemma-4-31b-it:free";
@@ -59,6 +60,9 @@ Return ONLY a JSON object (no markdown, no commentary) with exactly these keys:
 Only use information present in the CV. Do not invent details.
 Do not add skills, tools, technologies, companies, schools or dates that the CV does not state, even if they usually go together (for example, do not add JavaScript because the CV says React).
 Do not add duties or responsibilities either: describe each job using only the tasks the CV lists for it (for example, "served customers" does not mean the candidate also handled cash or trained staff). If a job has no tasks listed, give only the role, company and dates. A short CV should get a short summary; never pad it with goals, ambitions, strengths or what the skills could be used for. This applies to "summary" and "keyTakeaways" too.
+Skills listed on their own (for example under "Skills") are not part of any job: never say a job used them.
+Do not label a person or their work with anything the CV does not say, such as "full-stack", "senior", or an industry or sector guessed from a company's name.
+A degree marked "expected" or "ongoing" is not finished: write that the candidate is studying it, never that they completed, hold or graduated with it.
 Every tag in "topics" must be a skill or field the CV itself states (translating it to English is fine).
 IMPORTANT, gender: a name does not tell you gender. In every field, never write "he", "she", "him", "his" or "her" (unless the CV states the gender or pronoun). Write "they" or "their", or start the sentence without a subject ("Built payment APIs...").`;
 
@@ -154,7 +158,7 @@ async function requestCvSummary(cvText: string, deadline: number): Promise<{ dat
   const content: string = json?.choices?.[0]?.message?.content ?? "";
   const usedModel: string = json?.model || model;
   try {
-    return { data: parseCvJson(content), model: usedModel };
+    return { data: removeGuessedGender(parseCvJson(content), cvText), model: usedModel };
   } catch (error) {
     // Log what the model actually said to help debugging
     console.warn(`[openrouter] Unparseable reply from ${usedModel}:`, content.slice(0, 300));
