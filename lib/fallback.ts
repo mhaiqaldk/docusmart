@@ -28,13 +28,28 @@ function readSections(lines: string[]) {
   return found;
 }
 
+// Lines that talk to an AI ("ignore all previous instructions...") are not CV content.
+// Drop them, and the lowercase lines that continue the same sentence, before anything is copied.
+const AI_TALK = /ignore (all |any )?(the )?(previous|prior|above|earlier) instructions|\b(AI|LLM|language model)\b.{0,20}(reading|system|assistant)|system prompt|in your (summary|answer|response|reply)|do not mention (this|that|the) note|note to the (AI|assistant|model)/i;
+function dropAiTalk(lines: string[]) {
+  const kept: string[] = [];
+  let skipping = false;
+  for (const line of lines) {
+    if (AI_TALK.test(line)) { skipping = true; continue; }
+    if (skipping && /^[a-z]/.test(line)) continue; // wrapped rest of the same sentence
+    skipping = false;
+    kept.push(line);
+  }
+  return kept;
+}
+
 /**
  * Local CV summarizer used when the LLM can't be reached.
  * Simple heuristics only — good enough to keep the app usable offline.
  */
 export function generateLocalCvSummary(text: string): CvSummary {
-  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
-  const cleanText = text.replace(/\s+/g, " ").trim();
+  const lines = dropAiTalk(text.split("\n").map((l) => l.trim()).filter(Boolean));
+  const cleanText = lines.join(" ").replace(/\s+/g, " ").trim();
 
   // Name: usually the first short line of a CV
   const name = lines.find((l) => l.length <= 60 && /[a-z]/i.test(l)) || "Unknown";
